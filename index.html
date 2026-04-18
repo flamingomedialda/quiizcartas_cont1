@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Jogo das Cartas - Clima vs Tempo</title>
+<style>
+    :root {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --success: #22c55e;
+      --success-dark: #16a34a;
+      --danger: #ef4444;
+      --danger-dark: #dc2626;
+      --neutral: #f3f4f6;
+      --muted: #6b7280;
+      --bg: #e0f2fe;
+      --text: #1f2937;
+      --shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Progresso */
+    .progress-container {
+      margin: 16px 0;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+    .progress-bar {
+      height: 12px;
+      background: #e5e7eb;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.6s ease-out;
+    }
+
+    /* Personagem + balão */
+    .character-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 24px 0;
+    }
+    .avatar-container {
+      flex-shrink: 0;
+      width: 120px;
+      height: 120px;
+    }
+    .avatar {
+      width: 100%;
+      object-fit: contain;
+        object-fit: contain;
+
+    }
+    .speech-bubble {
+      position: relative;
+      background: white;
+      padding: 16px 20px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      flex: 1;
+      max-width: 600px;
+    }
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      left: -16px;
+      top: 24px;
+      border: 10px solid transparent;
+      border-right-color: white;
+    }
+    .speech-text {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    /* Cartas */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin: 32px 0;
+    }
+
+    .card-flippable {
+      height: 240px;
+      perspective: 1200px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.7s ease;
+      transform-style: preserve-3d;
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: white;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    .card-front.selected {
+      border: 4px solid var(--primary);
+      background: rgba(59,130,246,0.1);
+    }
+
+    .card-front .check {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: bold;
+    }
+
+ .card-image {
+  width: 100%;
+  height: 75%;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+
+    .card-title {
+      font-size:small;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    /* Verso - resultados */
+    .card-back .icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: bold;
+      margin-bottom: 12px;
+      color: white;
+    }
+
+    .card-back .explanation {
+      font-size: 0.9rem;
+      line-height: 1.45;
+      color: #374151;
+    }
+
+    /* Cores e destaques */
+    .card-back.correct   { background: #ecfdf5; border: 2px solid var(--success); }
+    .card-back.wrong     { background: #fef2f2; border: 2px solid var(--danger);   }
+    .card-back.neutral   { background: var(--neutral); border: 1px solid #d1d5db; }
+
+    /* Selecionadas - destaque forte */
+    .card-back.selected.correct {
+      background: #bbf7d0;
+      border: 4px solid var(--success-dark);
+      box-shadow: 0 0 16px rgba(34,197,94,0.4);
+    }
+
+    .card-back.selected.wrong {
+      background: #fecaca;
+      border: 4px solid var(--danger-dark);
+      box-shadow: 0 0 16px rgba(239,68,68,0.4);
+    }
+
+    /* Não selecionadas - suave */
+    .card-back.correct:not(.selected) { background: #f0fdfa; border: 2px dashed var(--success); }
+    .card-back.wrong:not(.selected)   { background: #fef2f2; border: 2px dashed var(--danger); }
+
+    /* Botões */
+    .btn {
+      padding: 14px 32px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 2px solid var(--muted);
+      color: var(--text);
+    }
+    .btn-outline:hover {
+      background: #f3f4f6;
+    }
+
+    .controls {
+      text-align: center;
+      margin: 40px 0;
+    }
+
+    /* Tela final */
+    .final-screen {
+      text-align: center;
+      padding: 60px 20px;
+    }
+    .trophy {
+      width: 100px;
+      height: 100px;
+      background: #fbbf24;
+      border-radius: 50%;
+      margin: 0 auto 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+    .score-box {
+      background: white;
+      padding: 32px;
+      border-radius: 20px;
+      margin: 32px auto;
+      max-width: 400px;
+      box-shadow: var(--shadow);
+    }
+    .percentage {
+      font-size: 4rem;
+      font-weight: bold;
+      color: var(--primary);
+    }
+
+    /* Pop-up */
+    .popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .popup-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .popup-content {
+      background: white;
+      padding: 32px;
+      border-radius: 20px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      position: relative;
+      text-align: center;
+    }
+    .popup-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      font-size: 2rem;
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+      /* Novo: Topbar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      z-index: 100;
+    }
+
+    .mute-btn {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text);
+      transition: color 0.2s;
+    }
+
+    .mute-btn:hover {
+      color: var(--primary);
+    }
+
+
+    @media (max-width: 600px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .card-flippable {
+        height: 220px;
+      }
+      .avatar-container {
+        width: 80px;
+        height: 80px;
+      }
+    }
+  </style>
+</head>
+<body>
+<!-- Novo: Topbar -->
+<div class="topbar">
+  <button id="mute-btn" class="mute-btn">🔊</button>
+</div>
+
+<div class="container">
+
+  <!-- Tela de loading / jogo / resultado -->
+  <div id="game-screen">
+
+    <!-- Progresso -->
+    <div class="progress-container">
+      <div class="progress-label">
+        <span>Pergunta</span>
+        <span id="progress-text">1/5</span>
+      </div>
+      <div class="progress-bar">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Personagem + balão -->
+    <div class="character-row">
+      <div class="avatar-container">
+        <img src="imagens/avatar.png" alt="Personagem" class="avatar" id="avatar">
+      </div>
+      <div class="speech-bubble">
+        <p class="speech-text" id="question-text">Carregando pergunta...</p>
+      </div>
+    </div>
+
+    <!-- Cartas -->
+    <div class="cards-grid" id="cards-container"></div>
+
+    <!-- Botão principal -->
+    <div class="controls">
+      <button class="btn btn-primary" id="main-btn" disabled>Concluir</button>
+    </div>
+
+  </div>
+
+  <!-- Tela final -->
+  <div id="result-screen" style="display:none;" class="final-screen">
+    <div class="trophy">🏆</div>
+    <h2>Parabéns!</h2>
+    <p>Completaste o Jogo das Cartas!</p>
+
+    <div class="score-box">
+      <div class="percentage" id="percent">0%</div>
+      <p id="score-detail">Pontuação: 0/0</p>
+    </div>
+
+    <div style="margin-top:32px; display:flex; gap:16px; justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="restartGame()">Jogar Novamente</button>
+      <button class="btn btn-primary" onclick="alert('Próximo jogo ainda não implementado')">Próximo Jogo →</button>
+    </div>
+  </div>
+
+  <!-- Novo: Pop-up de instruções -->
+  <div id="instructions-popup" class="popup-overlay">
+    <div class="popup-content">
+      <button class="popup-close" onclick="closePopup()">×</button>
+      <h2 class="popup-title">Como Jogar</h2>
+      <img src="imagens/ComoJigar.png" alt="Personagem" class="avatar" style=" margin-bottom:16px;">
+      <ol class="popup-list">
+        <li><strong>Leia com atenção</strong> as questões que a Nhelete vai colocar.</li>
+        <li><strong>Seleccione as cartas</strong> que acha correctas (pode seleccionar múltiplas).</li>
+        <li><strong>Clique em "Concluir"</strong> para confirmar as suas escolhas.</li>
+        <li><strong>Visualize</strong> quais acertou e quais errou, com explicações nas cartas viradas.</li>
+      </ol>
+      <button class="btn btn-primary" onclick="startAudioAndGame()">Começar o Jogo</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// DADOS DO JOGO (adaptado do teu exemplo)
+// ──────────────────────────────────────────────
+
+const allQuestions = [
+  {
+    id: "q1",
+    question: "O que chamamos de **Tempo?**",
+    cards: [
+      { id: "c1", title: "Como o clima é num país durante muitos anos",        explanation: "Refere-se ao clima, não ao tempo, pois fala de longos períodos",           image: "imagens/clima-vs-tempo/image 1a).jpeg" },
+      { id: "c2", title: "As condições do dia, como chuva, sol ou vento",      explanation: "Correcto. Porque o tempo mostra como está o dia naquele momento",           image: "imagens/clima-vs-tempo/image 1b).jpeg" },
+      { id: "c3", title: "Apenas a temperatura do ar",                explanation: "O tempo inclui chuva, vento, sol e não só temperatura",           image: "imagens/clima-vs-tempo/image 1c).jpeg" },
+  
+    ],
+    correctCardIds: ["c2"]
+  },
+
+   {
+    id: "q2",
+    question: "Qual é a principal diferença entre tempo e clima?",
+    cards: [
+      { id: "c1", title: "Não existe diferença entre tempo e clima",        explanation: "Tempo e Clima são conceitos diferentes. O Tempo muda rapidamente e o Clima é o padrão do tempo ao longo de muitos anos",           image: "imagens/clima-vs-tempo/image 2a).jpeg" },
+      { id: "c2", title: "O tempo mostra o que acontece agora e o clima mostra padrões ao longo dos anos",      explanation: "Correcta. Porque Resume bem a diferença entre tempo e clima",           image: "imagens/clima-vs-tempo/image 2b).jpeg" },
+      { id: "c3", title: "O tempo muda devagar e o clima muda rápido",                explanation: "É o contrário: o tempo muda rápido e o clima é que muda devagar",           image: "imagens/clima-vs-tempo/image 2c).jpeg" },
+      
+    ],
+    correctCardIds: ["c2"]
+  },
+
+  {
+    id: "q3",
+    question: "A divisão do planeta em zonas climáticas acontece porque:",
+    cards: [
+      { id: "c1", title: "Os oceanos cobrem maior parte do planeta",        explanation: "Os oceanos influenciam o clima, mas não criam as zonas climáticas",           image: "imagens/clima-vs-tempo/image 3a).jpeg" },
+      { id: "c2", title: "A Terra gira em torno da Lua",      explanation: "A Lua orbita a Terra, afecta as marés, mas não define as Zonas Climáticas",           image: "imagens/clima-vs-tempo/image 3b).jpeg" },
+      { id: "c3", title: "O Sol aquece a Terra de forma desigual",                explanation: "Correcta. Diferentes regiões recebem mais ou menos calor solar",           image: "imagens/clima-vs-tempo/image 3c).jpeg" },
+      
+    ],
+    correctCardIds: ["c3"]
+  },
+
+  {
+    id: "q4",
+    question: "O clima temperado distingue-se por:",
+    cards: [
+      { id: "c1", title: "Temperaturas moderadas e estações bem definidas",        explanation: "Caracteriza o clima das regiões temperadas",           image: "imagens/clima-vs-tempo/image 4a).jpeg" },
+      { id: "c2", title: "Temperaturas muito altas durante todo o ano",      explanation: "Isso é típico do clima tropical",           image: "imagens/clima-vs-tempo/image 4b).jpeg" },
+      { id: "c3", title: "Ausência de estações do ano",                explanation: "O clima temperado tem estações bem definidas",           image: "imagens/clima-vs-tempo/image 4c).jpeg" },
+      
+    ],
+    correctCardIds: ["c1"]
+  },
+
+  {
+    id: "q5",
+    question: "Quando dizemos que Moçambique é um país quente, estamos a falar de:",
+    cards: [
+      { id: "c1", title: "Estação do ano",        explanation: "Não se trata de uma época específica do ano, mas de uma condição geral",           image: "imagens/clima-vs-tempo/image 5a).jpeg" },
+      { id: "c2", title: "Tempo",      explanation: "O tempo refere-se a situações momentâneas, como “hoje está quente”, e não a uma característica geral",           image: "imagens/clima-vs-tempo/image 5b).jpeg" },
+      { id: "c3", title: "Clima",                explanation: "A frase descreve como o país costuma ser na maior parte do ano, ao longo do tempo.",           image: "imagens/clima-vs-tempo/image 5c).jpeg" },
+      
+    ],
+    correctCardIds: ["c3"]
+  },
+
+  {
+    id: "q6",
+    question: "Em relação ao clima de Moçambique, é correto afirmar tudo, EXCEPTO:",
+    cards: [
+      { id: "c1", title: "O país localiza-se na zona polar",        explanation: "Moçambique localiza-se na zona tropical. ",           image: "imagens/clima-vs-tempo/image 6a).jpeg" },
+      { id: "c2", title: "Existem diferenças entre o norte, centro e sul",      explanation: "Norte é mais húmido e chuvoso, o Centro tem clima variável e o Sul é mais seco.",           image: "imagens/clima-vs-tempo/image 6b).jpeg" },
+      { id: "c3", title: "O clima é igual em todo o território",                explanation: "O clima difere de região para região.",           image: "imagens/clima-vs-tempo/image 6c).jpeg" },
+      
+    ],
+    correctCardIds: ["c2"]
+  },
+
+  {
+    id: "q7",
+    question: "Em quase todo Moçambique, o ano divide-se principalmente em:",
+    cards: [
+      { id: "c1", title: "Estação seca e estação chuvosa",        explanation: "As estações de Moçambique divide-se em seca e chuvosa",           image: "imagens/clima-vs-tempo/image 7a).jpeg" },
+      { id: "c2", title: "Estação quente e estação fria",      explanation: "Essa divisão é comum em países frios, mas não é a principal em Moçambique",           image: "imagens/clima-vs-tempo/image 7b).jpeg" },
+      { id: "c3", title: "Primavera, verão, outono e inverno",                explanation: "Essa divisão acontece em regiões com clima temperado, não no clima tropical",           image: "imagens/clima-vs-tempo/image 7c).jpeg" },
+      
+    ],
+    correctCardIds: ["c1"]
+  },
+
+  {
+    id: "q8",
+    question: "Porque as zonas costeiras de Moçambique têm mais humidade e chuvas do que o interior?",
+    cards: [
+      { id: "c1", title: "Porque não está próximo de oceanos",        explanation: "As zonas costeiras estão localizadas próximo aos oceanos",           image: "imagens/clima-vs-tempo/image 8a).jpeg" },
+      { id: "c2", title: "Porque no interior não existe vento",      explanation: " Existem ventos tanto no interior quanto na costa de Moçambique",           image: "imagens/clima-vs-tempo/image 8b).jpeg" },
+      { id: "c3", title: "Porque o ar humidade que vem dos oceanos passa primeiro pelas zonas costeiras",                explanation: " O Oceano fornece vapor de água ao ar, aumentando a humidade e as chuvas",           image: "imagens/clima-vs-tempo/image 8c).jpeg" },
+      
+    ],
+    correctCardIds: ["c3"]
+  },
+
+  {
+    id: "q9",
+    question: "Comparando as regiões de Moçambique, é correcto afirmar que:",
+    cards: [
+      { id: "c1", title: "O sul é a zona mais seca do país",        explanation: "Devido ao relevo plano e baixo",           image: "imagens/clima-vs-tempo/image 9a).jpeg" },
+      { id: "c2", title: "O Norte é mais seco e chuvoso",      explanation: "O Norte de Moçambique tem mais chuvas e clima húmido por estar perto do Equador",           image: "imagens/clima-vs-tempo/image 9b).jpeg" },
+      { id: "c3", title: "O clima é igual em todas as regiões",                explanation: "O clima não é igual em todas às regiões",           image: "imagens/clima-vs-tempo/image 9c).jpeg" },
+      
+    ],
+    correctCardIds: ["c1"]
+  },
+
+  {
+    id: "q10",
+    question: "Porque a agricultura respeita as estações do ano?",
+    cards: [
+      { id: "c1", title: "As características do ano não são essenciais para o crescimento das plantas;",        explanation: " Às características do ano são essenciais para o crescimento das plantas.",           image: "imagens/clima-vs-tempo/image 10a).jpeg" },
+      { id: "c2", title: "As estações do ano determinam quando plantar, que tipo de sementes plantar e quando colher",      explanation: "As estações do ano ajudar-nos a identificar que sementes plantas, quando plantar e quando colher.",           image: "imagens/clima-vs-tempo/image 10b).jpeg" },
+      { id: "c3", title: "As plantas não precisam de condições adequadas de água e temperatura;",                explanation: "As plantas precisam de condições adequadas de água e temperatura",           image: "imagens/clima-vs-tempo/image 10c).jpeg" },
+      
+    ],
+    correctCardIds: ["c2"]
+  },
+
+  // Podes adicionar mais perguntas aqui...
+];
+
+function shuffleArray(array) {
+  return [...array].sort(() => Math.random() - 0.5);
+}
+
+let questions = [];
+let currentIndex = 0;
+let selected = [];
+let score = 0;
+let gameFinished = false;
+
+// ──────────────────────────────────────────────
+// Funções principais
+// ──────────────────────────────────────────────
+
+function startGame(showPopup = true) {
+  questions = shuffleArray(allQuestions).slice(0,5);
+  if (questions.length === 0) questions = [allQuestions[0]];
+  currentIndex = 0;
+  selected = [];
+  score = 0;
+  gameFinished = false;
+
+  if (showPopup) {
+    openPopup();
+  } else {
+    loadQuestion();
+  }
+}
+
+function loadQuestion() {
+  const q = questions[currentIndex];
+  if (!q) return;
+
+  const formattedQuestion = renderMarkdownBold(q.question);
+  document.getElementById("question-text").innerHTML = formattedQuestion;
+  document.getElementById("progress-text").textContent = `${currentIndex+1}/${questions.length}`;
+
+  const percent = ((currentIndex) / questions.length) * 100;
+  document.getElementById("progress-fill").style.width = percent + "%";
+
+  // Limpar e criar cartas
+  const container = document.getElementById("cards-container");
+  container.innerHTML = "";
+
+  const shuffledCards = shuffleArray(q.cards);
+
+  shuffledCards.forEach(card => {
+    const div = document.createElement("div");
+    div.className = "card-flippable";
+    div.onclick = () => toggleCard(card.id);
+
+    div.innerHTML = `
+      <div class="card-inner" id="card-inner-${card.id}">
+        <div class="card-front" id="front-${card.id}">
+          ${card.image ? `<img src="${card.image}" class="card-image" alt="${card.title}">` : '<div style="font-size:2rem;">📋</div>'}
+          <p class="card-title">${card.title}</p>
+          <div class="check" style="display:none;">✓</div>
+        </div>
+        <div class="card-back neutral" id="back-${card.id}">
+          <div class="icon">?</div>
+          <p class="explanation">${card.explanation}</p>
+        </div>
+      </div>
+    `;
+
+    container.appendChild(div);
+  });
+
+  document.getElementById("main-btn").textContent = "Concluir";
+  document.getElementById("main-btn").disabled = true;
+  selected = [];
+  speak(q.question.replace(/\*\*/g, ""));
+
+  updateSelectedVisuals();
+}
+
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  const synth = window.speechSynthesis;
+  synth.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "pt-PT";
+  utterance.rate = 0.85;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+
+  // Tenta encontrar uma voz PT-PT
+  const voices = synth.getVoices();
+  const ptVoice = voices.find(v =>
+    v.lang === "pt-PT" || v.lang.startsWith("pt-PT")
+  );
+
+  if (ptVoice) {
+    utterance.voice = ptVoice;
+  } else {
+    console.warn("Voz pt-PT não encontrada, usando voz padrão.");
+  }
+
+  synth.speak(utterance);
+}
+
+
+
+function toggleCard(id) {
+  if (document.querySelector(".card-inner.flipped")) return; // já revelou
+
+  const idx = selected.indexOf(id);
+  if (idx === -1) {
+    selected.push(id);
+  } else {
+    selected.splice(idx, 1);
+  }
+
+  updateSelectedVisuals();
+}
+
+function startAudioAndGame() {
+  console.log("Iniciando áudio e jogo...");
+  // 🎵 Música
+  audio.volume = 0.2;
+  audio.loop = true;
+  audio.play().then(() => {
+    console.log("🎵 Música iniciada");
+  }).catch(err => {
+    console.warn("Música bloqueada:", err);
+  });
+
+  // 🗣️ Voz de ativação (truque para desbloquear TTS)
+  speak("Vamos começar o jogo");
+
+  closePopup();
+}
+
+
+
+function updateSelectedVisuals() {
+  document.querySelectorAll(".card-front").forEach(front => {
+    const id = front.id.replace("front-","");
+    const check = front.querySelector(".check");
+    if (selected.includes(id)) {
+      front.classList.add("selected");
+      check.style.display = "flex";
+    } else {
+      front.classList.remove("selected");
+      check.style.display = "none";
+    }
+  });
+
+  document.getElementById("main-btn").disabled = selected.length === 0;
+}
+
+function submitAnswer() {
+  const q = questions[currentIndex];
+
+  // Revelar cartas
+  document.querySelectorAll(".card-inner").forEach(el => {
+    el.classList.add("flipped");
+    el.style.transform = "rotateY(180deg)";
+  });
+
+  // Calcular pontuação (lógica simples adaptada)
+  let correct = 0, incorrect = 0, missed = 0;
+
+  selected.forEach(id => {
+    if (q.correctCardIds.includes(id)) correct++;
+    else incorrect++;
+  });
+
+  missed = q.correctCardIds.filter(id => !selected.includes(id)).length;
+
+let questionScore = correct;  // simplesmente o número de acertos
+score += questionScore;
+
+// Colorir cartas
+q.cards.forEach(card => {
+  const back = document.getElementById(`back-${card.id}`);
+  if (!back) return;
+
+  const iconContainer = back.querySelector(".icon");
+  if (!iconContainer) return;
+
+  // Reset total – remove classes e estilos inline problemáticos
+  back.className = "card-back";                    // reseta para base
+  back.style.backgroundColor = "";                 // limpa qualquer fundo inline
+  back.style.opacity = "1";
+  iconContainer.style.opacity = "1";
+  iconContainer.style.backgroundColor = "";
+
+  const isCorrect   = q.correctCardIds.includes(card.id);
+  const wasSelected = selected.includes(card.id);
+
+  // Aplica classe selected se foi escolhida
+  if (wasSelected) {
+    back.classList.add("selected");
+  }
+
+  if (isCorrect) {
+    back.classList.add("correct");
+    iconContainer.textContent = "✓";
+    iconContainer.style.backgroundColor = wasSelected ? "#16a34a" : "#22c55e";
+  } else {
+    back.classList.add("wrong");
+    iconContainer.textContent = "✗";
+    iconContainer.style.backgroundColor = wasSelected ? "#dc2626" : "#ef4444";
+  }
+
+  // Força final (última linha de defesa)
+  back.style.opacity = "1";
+  back.style.visibility = "visible";
+});
+  document.getElementById("main-btn").textContent = 
+    currentIndex < questions.length - 1 ? "Próxima Pergunta" : "Ver Resultado";
+}
+
+
+function renderMarkdownBold(text) {
+  // Substitui **texto** por <strong>texto</strong>
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+}
+
+function nextQuestion() {
+  if (currentIndex < questions.length - 1) {
+    currentIndex++;
+    loadQuestion();
+  } else {
+    showResults();
+  }
+}
+
+function showResults() {
+  gameFinished = true;
+  const maxScore = questions.reduce((sum, q) => sum + q.correctCardIds.length, 0);
+  const percent = Math.round((score / maxScore) * 100) || 0;
+
+  document.getElementById("game-screen").style.display = "none";
+  document.getElementById("result-screen").style.display = "block";
+
+  document.getElementById("percent").textContent = percent + "%";
+  document.getElementById("score-detail").textContent = `Pontuação: ${score}/${maxScore}`;
+}
+
+function restartGame() {
+  document.getElementById("game-screen").style.display = "block";
+  document.getElementById("result-screen").style.display = "none";
+  startGame(true); // Mostra pop-up ao reiniciar
+}
+
+// Novo: Funções para o pop-up
+function openPopup() {
+  document.getElementById("instructions-popup").classList.add("visible");
+}
+
+function closePopup() {
+  document.getElementById("instructions-popup").classList.remove("visible");
+  loadQuestion(); // Carrega a primeira pergunta após fechar
+}
+
+// Eventos
+document.getElementById("main-btn").onclick = () => {
+  if (document.querySelector(".card-inner.flipped")) {
+    nextQuestion();
+  } else {
+    submitAnswer();
+  }
+};
+
+/* ===== MUSIC ===== */
+const audio = new Audio("./musica.mp3");
+audio.loop = true;
+audio.volume = 0.25;
+
+
+const muteBtn = document.getElementById("mute-btn");
+muteBtn.onclick = () => {
+  audio.muted = !audio.muted;
+  muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+};
+// Iniciar
+startGame();
+
+</script>
+</body>
+</html>
